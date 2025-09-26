@@ -15,6 +15,7 @@ import com.calyrsoft.ucbp1.features.github.domain.repository.IGithubRepository
 import com.calyrsoft.ucbp1.features.github.domain.usecase.FindByNickNameUseCase
 import com.calyrsoft.ucbp1.features.github.presentation.GithubViewModel
 import com.calyrsoft.ucbp1.features.movie.data.api.MovieService
+import com.calyrsoft.ucbp1.features.movie.data.datasource.MovieLocalDataSource
 import com.calyrsoft.ucbp1.features.movie.data.datasource.MovieRemoteDataSource
 import com.calyrsoft.ucbp1.features.movie.data.repository.MovieRepository
 import com.calyrsoft.ucbp1.features.movie.domain.repository.IMoviesRepository
@@ -44,8 +45,7 @@ object NetworkConstants {
 
 val appModule = module {
 
-
-    // OkHttpClient
+    // Koin module content...
     single {
         OkHttpClient.Builder()
             .connectTimeout(30, TimeUnit.SECONDS)
@@ -54,7 +54,6 @@ val appModule = module {
             .build()
     }
 
-    // Retrofit
     single(named(NetworkConstants.RETROFIT_GITHUB)) {
         Retrofit.Builder()
             .baseUrl(NetworkConstants.GITHUB_BASE_URL)
@@ -63,7 +62,6 @@ val appModule = module {
             .build()
     }
 
-    // Retrofit
     single(named(NetworkConstants.RETROFIT_MOVIE)) {
         Retrofit.Builder()
             .baseUrl(NetworkConstants.MOVIE_BASE_URL)
@@ -72,38 +70,42 @@ val appModule = module {
             .build()
     }
 
-    // GithubService
+    // Github Feature
     single<GithubService> {
-        get<Retrofit>( named(NetworkConstants.RETROFIT_GITHUB)).create(GithubService::class.java)
+        get<Retrofit>(named(NetworkConstants.RETROFIT_GITHUB)).create(GithubService::class.java)
     }
-    single{ GithubRemoteDataSource(get()) }
-    single<IGithubRepository>{ GithubRepository(get()) }
-
+    single { GithubRemoteDataSource(get()) }
+    single<IGithubRepository> { GithubRepository(get()) }
     factory { FindByNickNameUseCase(get()) }
     viewModel { GithubViewModel(get(), get()) }
 
+    // Profile Feature
     single<IProfileRepository> { ProfileRepository() }
     factory { GetProfileUseCase(get()) }
     viewModel { ProfileViewModel(get()) }
 
+    // Database
     single { AppRoomDatabase.getDatabase(get()) }
+
+    // Dollar Feature
     single { get<AppRoomDatabase>().dollarDao() }
     single { RealTimeRemoteDataSource() }
     single { DollarLocalDataSource(get()) }
     single<IDollarRepository> { DollarRepository(get(), get()) }
     factory { FetchDollarUseCase(get()) }
-    viewModel{ DollarViewModel(get()) }
+    viewModel { DollarViewModel(get()) }
 
-
+    // Movie Feature
     single(named("apiKey")) {
         androidApplication().getString(R.string.api_key)
     }
-
     single<MovieService> {
         get<Retrofit>(named(NetworkConstants.RETROFIT_MOVIE)).create(MovieService::class.java)
     }
     single { MovieRemoteDataSource(get(), get(named("apiKey"))) }
-    single<IMoviesRepository> { MovieRepository(get()) }
+    single { get<AppRoomDatabase>().movieDao() }
+    single { MovieLocalDataSource(get()) }
+    single<IMoviesRepository> { MovieRepository(get(), get()) }
     factory { FetchPopularMoviesUseCase(get()) }
-    viewModel{ PopularMoviesViewModel(get()) }
+    viewModel { PopularMoviesViewModel(get()) }
 }
